@@ -25,11 +25,11 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.publiceren.outputs.page_url }}
+      url: ${{ steps.publiceren.outputs.page_url || steps.publiceren_opnieuw.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -52,10 +52,22 @@ jobs:
 
       - uses: actions/configure-pages@v5
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
 
       - name: Site publiceren
         id: publiceren
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      # Soms vindt deploy-pages het zojuist geüploade artifact nog niet.
+      # Dan even wachten en het één keer opnieuw proberen.
+      - name: Even wachten voor tweede poging
+        if: steps.publiceren.outcome == 'failure'
+        run: sleep 60
+
+      - name: Site publiceren (tweede poging)
+        id: publiceren_opnieuw
+        if: steps.publiceren.outcome == 'failure'
         uses: actions/deploy-pages@v4
